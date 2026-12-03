@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Lint + Test（Node ${{ matrix.node }}）
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: 装依赖
+        run: npm ci
+
+      - name: ESLint
+        # 仓库里有一批历史 lint 债（no-explicit-any、@ts-ignore 等），
+        # 逐条修会牵动业务类型，不属于本次规范化的范围。
+        # 这里先只报告不阻断，等债清完把 continue-on-error 去掉。
+        continue-on-error: true
+        run: npm run lint
+
+      - name: 单元测试
+        run: npm test
+
+  build:
+    name: Next.js 构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: 装依赖
+        run: npm ci
+
+      - name: 构建
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
